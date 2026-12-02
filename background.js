@@ -1,5 +1,5 @@
 import { cleanText } from './lib/players.js';
-import { loadDirectory, DIRECTORY_KEY, DIRECTORY_ORIGIN } from './lib/directory.js';
+import { clearDirectory, loadDirectory, DIRECTORY_ORIGIN } from './lib/directory.js';
 import { createResearchSessions, pffFailureKey } from './lib/sessions.js';
 
 const sessions = createResearchSessions(chrome.storage.session);
@@ -141,14 +141,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       operation = sessions.save(message.windowId, message.state, message.generation);
       break;
     case 'clearDirectory':
-      operation = (async () => {
+      operation = clearDirectory(chrome.storage.local, async () => {
         await chrome.permissions.remove({ origins: [DIRECTORY_ORIGIN] });
         // Clear every window, including closed panels, before reporting removal.
         // Serialized saves cannot restore identities from a pre-removal panel.
-        const result = await sessions.clear();
-        await chrome.storage.local.remove(DIRECTORY_KEY);
-        return result;
-      })();
+        return sessions.clear();
+      });
       break;
     default:
       return false;
