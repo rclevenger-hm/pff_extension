@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { rawPlayers } from './fixtures.mjs';
 const listeners = {}, menus = [], tabs = [], panels = [], order = [], session = {}, errors = [];
 let tabError = null, removalError = null;
 const local = {}, permissionRemovals = [], badges = [], titles = [];
@@ -140,5 +141,58 @@ try {
   removalError = null;
   assert.ok((await message({ type: 'clearDirectory' })).generation);
   assert.equal(local.playerDirectoryV1, undefined);
+  // Regrant after removal while the first provider response is still pending.
+  const oldFetch = globalThis.fetch;
+  const oldRemove = chrome.permissions.remove;
+  let allowed = true, downloads = 0;
+  const firstDownload = Promise.withResolvers(), lateResponse = Promise.withResolvers();
+  chrome.permissions.contains = async () => allowed;
+  chrome.permissions.remove = async () => { allowed = false; return true; };
+  globalThis.fetch = async () => {
+    downloads++;
+    if (downloads === 1) { firstDownload.resolve(); return lateResponse.promise; }
+    return new Response(JSON.stringify(rawPlayers));
+  };
+  try {
+    const pending = message({ type: 'loadDirectory' });
+    await firstDownload.promise;
+    assert.ok((await message({ type: 'clearDirectory' })).generation);
+    assert.equal(local.playerDirectoryV1, undefined);
+    allowed = true;
+    const refreshed = message({ type: 'loadDirectory' });
+    await flush();
+    assert.equal(downloads, 2, 're-enabled profiles must start a new download instead of waiting for the removed one');
+    const fresh = await refreshed;
+    assert.ok(fresh.directory.players.length);
+    const saved = structuredClone(local.playerDirectoryV1);
+    lateResponse.resolve(new Response(JSON.stringify({ '1': rawPlayers['1'] })));
+    assert.deepEqual(await pending, { directory: null, needsPermission: true });
+    assert.deepEqual(local.playerDirectoryV1, saved, 'late response must not replace the new directory');
+
+    // Also clear after a write already entered storage, before its promise settles.
+    const oldSet = chrome.storage.local.set;
+    const begunSave = Promise.withResolvers(), finishSave = Promise.withResolvers();
+    try {
+      delete local.playerDirectoryV1;
+      chrome.storage.local.set = async value => {
+        begunSave.resolve();
+        await finishSave.promise;
+        await oldSet(value);
+      };
+      const saving = message({ type: 'loadDirectory' });
+      await begunSave.promise;
+      let cleared = false;
+      const clearing = message({ type: 'clearDirectory' }).then(value => { cleared = true; return value; });
+      await flush();
+      assert.equal(cleared, false, 'removal completion must wait for an already-started write');
+      finishSave.resolve();
+      assert.ok((await clearing).generation);
+      assert.deepEqual(await saving, { directory: null, needsPermission: true });
+      assert.equal(local.playerDirectoryV1, undefined);
+    } finally { chrome.storage.local.set = oldSet; }
+  } finally {
+    globalThis.fetch = oldFetch;
+    chrome.permissions.remove = oldRemove;
+  }
   console.log('Context menus, per-window requests, worker session saves, and all-window directory removal validated.');
 } finally { console.error=oldConsole;delete globalThis.chrome; }
