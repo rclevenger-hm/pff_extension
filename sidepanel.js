@@ -176,6 +176,7 @@ function search(autoSelect = false, focus = false) {
   $('empty-reset').hidden = !activeFilterCount();
   for (const match of result.matches) {
     const button = element('button', undefined, 'candidate'); button.type = 'button';
+    button.dataset.playerId = match.player.id;
     const identity = element('span', undefined, 'identity');
     identity.append(element('strong', match.player.name), element('small', `${metadata(match.player)}${match.player.active ? '' : ' · Inactive'}`), element('span', match.kind, 'match-kind'));
     button.append(element('span', initials(match.player), 'avatar'), identity, icon('chevron'));
@@ -183,6 +184,12 @@ function search(autoSelect = false, focus = false) {
     const li = element('li'); li.append(button); $('results').append(li);
   }
   renderSources(); saveSession();
+}
+function returnToMatches() {
+  const playerId = selected?.id;
+  search();
+  const previous = [...$('results').querySelectorAll('.candidate')].find(button => button.dataset.playerId === playerId);
+  (previous || $('query')).focus();
 }
 function renderDirectory() {
   const cached = directory.directory, fresh = cached && Date.now() - cached.fetchedAt < MAX_AGE_MS;
@@ -259,7 +266,7 @@ $('clear-directory').addEventListener('click', async () => {
 $('search-form').addEventListener('submit', event => { event.preventDefault(); clearTimeout(debounce); if (ready) { showView('research'); search(true, true); } });
 $('query').addEventListener('input', () => { clearTimeout(debounce); debounce = setTimeout(() => { if (ready) search(); }, 150); });
 $('clear-search').addEventListener('click', () => { clearTimeout(debounce); $('query').value = ''; search(); $('query').focus(); });
-$('back').addEventListener('click', () => { search(); $('results').querySelector('button')?.focus(); });
+$('back').addEventListener('click', returnToMatches);
 for (const button of document.querySelectorAll('[data-example]')) button.addEventListener('click', () => { $('query').value = button.dataset.example; search(true, true); });
 for (const id of ['inactive', 'position-filter', 'team-filter']) $(id).addEventListener('change', () => {
   filters = { position: $('position-filter').value, team: $('team-filter').value }; renderFilters(); search(); saveFilters();
@@ -275,7 +282,7 @@ document.addEventListener('keydown', event => {
   if (event.key === '/' && !editing && !event.ctrlKey && !event.metaKey && !event.altKey) { event.preventDefault(); showView('research'); $('query').focus(); $('query').select(); }
   if (event.key === 'Escape') {
     if ($('filters').open) { $('filters').open = false; $('filters').querySelector('summary').focus(); }
-    else if (view === 'research' && selected) { search(); $('results').querySelector('button')?.focus(); }
+    else if (view === 'research' && selected) { returnToMatches(); }
     else if (event.target === $('query') && query()) { clearTimeout(debounce); $('query').value = ''; search(); }
     else return;
     event.preventDefault();
