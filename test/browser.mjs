@@ -113,6 +113,14 @@ try {
   await search('J. Herbert'); await page.locator('.candidate').filter({ hasText: 'Initial match' }).click();
   await search('Justni Herbert'); await page.locator('.candidate').filter({ hasText: 'Spelling suggestion' }).click();
   await search('D.K. Metcalf'); await page.getByRole('heading', { name: 'DK Metcalf', exact: true }).waitFor();
+  await search('B. Thomas');
+  assert.equal(await page.locator('#profile').isVisible(), false, 'inferred initial must not auto-select');
+  await page.locator('.candidate').filter({ hasText: 'Initial match' }).click();
+  assert.equal(await page.locator('#player-name').textContent(), 'Brian Thomas Jr.');
+  await search('Thomas');
+  assert.equal(await page.locator('#profile').isVisible(), false, 'inferred surname must not auto-select');
+  await page.locator('.candidate').filter({ hasText: 'Brian Thomas Jr.' }).click();
+  assert.equal(await page.locator('#player-name').textContent(), 'Brian Thomas Jr.');
   await search('Josh Allen'); await page.getByRole('heading', { name: 'Josh Allen', exact: true }).waitFor();
   await filters(); await page.getByLabel('Include inactive players').check(); assert.equal(await page.locator('.candidate').count(), 2);
   await page.keyboard.press('Escape');
