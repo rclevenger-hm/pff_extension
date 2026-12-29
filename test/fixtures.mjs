@@ -4,7 +4,7 @@ export const rawPlayers = {
   '3': { full_name: 'Josh Allen', first_name: 'Josh', last_name: 'Allen', team: null, position: 'G', active: false },
   '4': { full_name: 'DK Metcalf', first_name: 'DK', last_name: 'Metcalf', position: 'WR', active: true },
   '5': { full_name: 'Amon-Ra St. Brown', first_name: 'Amon-Ra', last_name: 'St. Brown', position: 'WR', active: true },
-  '6': { full_name: 'Brian Thomas Jr.', first_name: 'Brian', last_name: 'Thomas', position: 'WR', active: true },
+  '6': { full_name: 'Brian Thomas Jr.', position: 'WR', active: true },
   '7': { full_name: 'Mike Williams', first_name: 'Mike', last_name: 'Williams', team: 'AAA', position: 'WR', active: true },
   '8': { full_name: 'Mike Williams', first_name: 'Mike', last_name: 'Williams', team: 'BBB', position: 'RB', active: true },
   '9': { full_name: 'José O’Neal', first_name: 'José', last_name: 'O’Neal', position: 'OL', active: true },

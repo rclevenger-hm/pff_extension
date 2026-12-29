@@ -45,3 +45,25 @@ test('research URLs preserve queries and fixed HTTPS destinations', () => {
   assert.deepEqual(sanitizeFavorites(['pff','pff','evil','youtube']),['pff','youtube']);
   assert.deepEqual(sanitizeFavorites([]),[]);
 });
+
+test('missing name components still support conservative surname and initial suggestions', () => {
+  const partial = indexPlayers(normalizeDirectory({
+    '101': { full_name: 'Brian Thomas Jr.', active: true },
+    '102': { full_name: 'Justin Herbert', last_name: 'Herbert', active: true },
+    '103': { full_name: 'Amon-Ra St. Brown', last_name: 'St. Brown', active: true },
+    '104': { full_name: 'Javon Thomas III', first_name: 'Javon', active: false },
+  }));
+  for (const [query, id, kind] of [
+    ['Thomas', '101', 'Partial name'],
+    ['B. Thomas', '101', 'Initial match'],
+    ['J. Herbert', '102', 'Initial match'],
+    ['A. St Brown', '103', 'Initial match'],
+  ]) {
+    const result = findPlayers(partial, query);
+    assert.equal(result.matches[0]?.player.id, id, query);
+    assert.equal(result.matches[0]?.kind, kind, query);
+    assert.equal(result.exact, null, query);
+  }
+  assert.equal(findPlayers(partial, 'Brian Thomas').exact?.id, '101');
+  assert.equal(findPlayers(partial, 'Thomas', { includeInactive: true }).total, 2);
+});
